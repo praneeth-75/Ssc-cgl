@@ -1,0 +1,6 @@
+{
+  "name": "SSC CGL Maths Formula Sheet",
+  "description": "Interactive SSC CGL Quantitative Aptitude formula sheet from basics to Tier-2 with color-coded multiplication tables 1 to 20, search, category filters, dark mode, print support, and mastery tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
