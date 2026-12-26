@@ -15,7 +15,7 @@ export function FormulaCard({
   onToggleMastered,
 }: FormulaCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
-  const backContent = FORMULA_BACK_CONTENT[card.id];
+  const backContent = card.back ?? FORMULA_BACK_CONTENT[card.id];
 
   const handleFlip = () => {
     if (!backContent) return;

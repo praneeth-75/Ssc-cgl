@@ -2,9 +2,15 @@ import { CategoryId } from './types';
 
 export type QuizMode = 'mixed' | 'application' | 'recall';
 
+export type QuizCategory =
+  | Exclude<CategoryId, 'all'>
+  | 'english'
+  | 'reasoning'
+  | 'gs';
+
 export interface QuizQuestion {
   id: string;
-  category: Exclude<CategoryId, 'all'>;
+  category: QuizCategory;
   type: 'application' | 'recall';
   prompt: string;
   expression?: string;
@@ -416,6 +422,233 @@ export const QUIZ_BANK: QuizQuestion[] = [
     explanation: '3 × Median = Mode + 2 × Mean = 26 + 40 = 66 ⇒ Median = 22.',
     trick: 'Median always sits 1/3 of the way from Mean toward Mode.',
   },
+
+  // ===== ENGLISH =====
+  {
+    id: 'en-r-1',
+    category: 'english',
+    type: 'recall',
+    prompt: 'Which preposition follows Latin comparatives like "senior", "junior", "superior", and "prefer"?',
+    options: ['than', 'from', 'to', 'with'],
+    correctIndex: 2,
+    explanation: 'Adjectives ending in -ior and the verb "prefer" always take "to" (never "than").',
+    trick: 'Remember: senior TO, junior TO, prefer tea TO coffee.',
+  },
+  {
+    id: 'en-a-1',
+    category: 'english',
+    type: 'application',
+    prompt: 'Choose the correct verb: "Neither the teacher nor the students ___ present."',
+    options: ['is', 'was', 'were', 'has been'],
+    correctIndex: 2,
+    explanation: 'With "Neither…nor", the verb agrees with the nearest subject ("the students" = plural → were).',
+    trick: 'Contrast with "along with / as well as", which matches the FIRST subject.',
+  },
+  {
+    id: 'en-r-2',
+    category: 'english',
+    type: 'recall',
+    prompt: 'One-word substitution: "A remedy for all diseases."',
+    options: ['Placebo', 'Panacea', 'Antibiotic', 'Antidote'],
+    correctIndex: 1,
+    explanation: 'Panacea comes from "pan" (all) — a universal cure for all ailments.',
+    trick: '"Pan-" always signals "all" (Pan-India, Pandemic, Panacea).',
+  },
+  {
+    id: 'en-a-2',
+    category: 'english',
+    type: 'application',
+    prompt: 'What does the idiom "Spill the beans" mean?',
+    options: ['Waste food', 'Start a fight', 'Reveal a secret', 'Give up easily'],
+    correctIndex: 2,
+    explanation: '"Spill the beans" means disclosing confidential or surprise information.',
+    trick: 'Eliminate literal meanings — idioms are always figurative.',
+  },
+  {
+    id: 'en-r-3',
+    category: 'english',
+    type: 'recall',
+    prompt: 'One-word substitution: "One who studies election trends by means of opinion polls."',
+    options: ['Numismatist', 'Psephologist', 'Philatelist', 'Speleologist'],
+    correctIndex: 1,
+    explanation: 'Psephology is the statistical study of elections and voting trends (Greek "psephos" = pebble used to vote).',
+    trick: 'Psephologist = elections · Numismatist = coins · Philatelist = stamps · Speleologist = caves.',
+  },
+  {
+    id: 'en-r-4',
+    category: 'english',
+    type: 'recall',
+    prompt: 'One-word substitution: "A drug or substance that induces sleep."',
+    options: ['Soporific', 'Narcotic', 'Placebo', 'Hallucinogen'],
+    correctIndex: 0,
+    explanation: 'Soporific comes from Latin "sopor" (deep sleep) and refers to anything that produces sleep.',
+    trick: 'Connect "Soporific" with "Sleep" — both start with S and P sounds.',
+  },
+  {
+    id: 'en-a-3',
+    category: 'english',
+    type: 'application',
+    prompt: 'What does the idiom "Beat around the bush" mean?',
+    options: ['Search thoroughly', 'Avoid getting to the main point', 'Work very hard', 'End a quarrel'],
+    correctIndex: 1,
+    explanation: '"Beat around the bush" means speaking indirectly to avoid addressing the real issue.',
+    trick: 'Opposite idiom: "Cut to the chase" / "Call a spade a spade".',
+  },
+  {
+    id: 'en-a-4',
+    category: 'english',
+    type: 'application',
+    prompt: 'What does the idiom "A damp squib" mean?',
+    options: ['An unexpected victory', 'A complete failure / disappointment', 'A secret enemy', 'A sudden shock'],
+    correctIndex: 1,
+    explanation: 'A squib is a small firework; if it is damp, it fails to explode — hence a disappointing flop.',
+    trick: 'Think of a wet firecracker that fizzles out on Diwali!',
+  },
+  {
+    id: 'en-a-5',
+    category: 'english',
+    type: 'application',
+    prompt: 'Choose the correct phrasal verb: "The match was ___ due to heavy rain."',
+    options: ['called on', 'called off', 'put off', 'carried off'],
+    correctIndex: 1,
+    explanation: '"Call off" means to cancel completely. "Put off" means to postpone to a later time.',
+    trick: 'Call OFF = cancel · Put OFF = postpone · Call ON = visit a person.',
+  },
+  {
+    id: 'en-a-6',
+    category: 'english',
+    type: 'application',
+    prompt: 'Fill in the blank: "A quiet environment is conducive ___ focused study."',
+    options: ['for', 'with', 'to', 'of'],
+    correctIndex: 2,
+    explanation: 'The adjective "conducive" always takes the fixed preposition "to".',
+    trick: 'Harmful/Beneficial/Conducive/Detrimental/Injurious all take TO.',
+  },
+  {
+    id: 'en-a-7',
+    category: 'english',
+    type: 'application',
+    prompt: 'Fill in the blank: "Please refrain ___ talking during the examination."',
+    options: ['of', 'to', 'with', 'from'],
+    correctIndex: 3,
+    explanation: 'Prevention/avoidance verbs (refrain, abstain, desist, deter, prohibit) take "from" + V-ing.',
+    trick: 'STOP/KEEP AWAY family always takes FROM (+ gerund).',
+  },
+  {
+    id: 'en-r-5',
+    category: 'english',
+    type: 'recall',
+    prompt: 'Choose the CORRECTLY spelled word (ultra-repeated SSC CGL trap):',
+    options: ['Accomodate', 'Acommodate', 'Accommodate', 'Acomodate'],
+    correctIndex: 2,
+    explanation: '"Accommodate" has BOTH double "c" and double "m" (Ac-com-mo-date).',
+    trick: 'Large room to accommodate = two C-beds and two M-pillows: A-CC-O-MM-O-DATE.',
+  },
+  {
+    id: 'en-r-6',
+    category: 'english',
+    type: 'recall',
+    prompt: 'Choose the CORRECTLY spelled word:',
+    options: ['Vaccum', 'Vacuum', 'Vacume', 'Vaccuum'],
+    correctIndex: 1,
+    explanation: '"Vacuum" has one "c" and double "u" (V-a-c-u-u-m).',
+    trick: 'Only ONE C, TWO U’s: think of two empty U-shaped bowls in space.',
+  },
+  {
+    id: 'en-a-8',
+    category: 'english',
+    type: 'application',
+    prompt: 'Choose the right homonym: "We found some ___ parish records from the 16th century."',
+    options: ['Extinct', 'Extant', 'Extent', 'Extension'],
+    correctIndex: 1,
+    explanation: '"Extant" means still existing/surviving. "Extinct" means wiped out/no longer existing.',
+    trick: 'ExtAnt = Alive today · ExtInct = In the grave · ExtEnt = range/degree.',
+  },
+
+  // ===== REASONING =====
+  {
+    id: 're-a-1',
+    category: 'reasoning',
+    type: 'application',
+    prompt: 'Find the angle between clock hands at 4:20.',
+    expression: 'θ = |30H − (11/2)M|',
+    options: ['0°', '10°', '15°', '20°'],
+    correctIndex: 1,
+    explanation: 'θ = |30(4) − 5.5(20)| = |120 − 110| = 10°.',
+    trick: '1:5 ratio clock shortcut (4:20, 5:25): angle is simply M / 2 = 20 / 2 = 10°!',
+  },
+  {
+    id: 're-a-2',
+    category: 'reasoning',
+    type: 'application',
+    prompt: 'If 14th from left and 19th from right in a single row, how many total students?',
+    options: ['31', '32', '33', '34'],
+    correctIndex: 1,
+    explanation: 'Total = Left + Right − 1 = 14 + 19 − 1 = 32.',
+    trick: 'Always subtract 1 so the person is not counted twice.',
+  },
+  {
+    id: 're-a-3',
+    category: 'reasoning',
+    type: 'application',
+    prompt: 'Find the next number: 0, 6, 24, 60, 120, ?',
+    options: ['180', '196', '210', '216'],
+    correctIndex: 2,
+    explanation: 'Pattern is n³ − n: 6³ − 6 = 216 − 6 = 210.',
+    trick: 'Memorize 0, 6, 24, 60, 120, 210 (classic SSC series favorite).',
+  },
+  {
+    id: 're-r-1',
+    category: 'reasoning',
+    type: 'recall',
+    prompt: 'In opposite alphabet pairing (A↔Z), what is the opposite letter of G (7)?',
+    options: ['S (19)', 'T (20)', 'U (21)', 'R (18)'],
+    correctIndex: 1,
+    explanation: 'Opposite rank = 27 − 7 = 20, which is T (mnemonic: GT Road).',
+    trick: 'Left rank + Right rank ALWAYS equals 27.',
+  },
+
+  // ===== GENERAL STUDIES =====
+  {
+    id: 'gs-r-1',
+    category: 'gs',
+    type: 'recall',
+    prompt: 'Which Constitutional Article abolishes Untouchability?',
+    options: ['Article 14', 'Article 16', 'Article 17', 'Article 21A'],
+    correctIndex: 2,
+    explanation: 'Article 17 under Right to Equality abolishes Untouchability in any form.',
+    trick: 'Art. 17 = Untouchability · Art. 18 = Titles · Art. 21A = Education.',
+  },
+  {
+    id: 'gs-r-2',
+    category: 'gs',
+    type: 'recall',
+    prompt: 'Which Indian river crosses the Tropic of Cancer twice?',
+    options: ['Narmada', 'Tapi', 'Mahi', 'Chambal'],
+    correctIndex: 2,
+    explanation: 'The Mahi River crosses the Tropic of Cancer twice while flowing westward.',
+    trick: 'West-flowing mnemonic: NaMaSTe (Narmada, Mahi, Sabarmati, Tapi).',
+  },
+  {
+    id: 'gs-r-3',
+    category: 'gs',
+    type: 'recall',
+    prompt: 'Which metals make up the alloy Bronze?',
+    options: ['Cu + Zn', 'Cu + Sn', 'Pb + Sn', 'Fe + Cr'],
+    correctIndex: 1,
+    explanation: 'Bronze is Copper (Cu) + Tin (Sn). Brass is Copper (Cu) + Zinc (Zn).',
+    trick: '"BRAS-Z" has Zinc; Bronze has Tin (Sn).',
+  },
+  {
+    id: 'gs-r-4',
+    category: 'gs',
+    type: 'recall',
+    prompt: 'Deficiency of Vitamin C causes which disease?',
+    options: ['Rickets', 'Beriberi', 'Scurvy', 'Night blindness'],
+    correctIndex: 2,
+    explanation: 'Vitamin C (Ascorbic Acid) deficiency leads to Scurvy (bleeding gums).',
+    trick: 'Fat-soluble = KEDA · Water-soluble = B & C.',
+  },
 ];
 
 function shuffle<T>(arr: T[]): T[] {
@@ -484,7 +717,7 @@ function generateTableQuestion(index: number, mode: QuizMode): QuizQuestion {
 }
 
 export function buildQuizSession(
-  category: CategoryId,
+  category: CategoryId | 'english' | 'reasoning' | 'gs',
   mode: QuizMode,
   count: number
 ): QuizQuestion[] {

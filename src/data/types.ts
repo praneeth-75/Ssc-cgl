@@ -1,6 +1,21 @@
+export type SubjectId = 'quant' | 'english' | 'reasoning' | 'gs';
+
 export type CategoryId = 'all' | 'tables' | 'speed' | 'arithmetic' | 'advance';
 
-export type FormulaCategoryId = 'speed' | 'arithmetic' | 'advance';
+export type FormulaCategoryId =
+  | 'speed'
+  | 'arithmetic'
+  | 'advance'
+  | 'eng-grammar'
+  | 'eng-vocab'
+  | 'eng-reading'
+  | 'reas-verbal'
+  | 'reas-analytical'
+  | 'gs-polity'
+  | 'gs-history'
+  | 'gs-geography'
+  | 'gs-science'
+  | 'gs-economy-static';
 
 export interface FormulaItem {
   label: string;
@@ -13,6 +28,15 @@ export interface MiniTableData {
   rows: string[][];
 }
 
+export interface CardBackData {
+  example: {
+    problem: string;
+    steps: string[];
+    answer: string;
+  };
+  shortcuts: string[];
+}
+
 export interface FormulaCardData {
   id: string;
   title: string;
@@ -21,6 +45,7 @@ export interface FormulaCardData {
   miniTable?: MiniTableData;
   tip?: string;
   tags?: string[];
+  back?: CardBackData;
 }
 
 export interface FormulaSection {

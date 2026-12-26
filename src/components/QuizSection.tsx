@@ -9,8 +9,7 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
-import { buildQuizSession, QuizMode, QuizQuestion } from '../data/quizData';
-import { CategoryId } from '../data/types';
+import { buildQuizSession, QuizCategory, QuizMode, QuizQuestion } from '../data/quizData';
 
 interface AnsweredRecord {
   question: QuizQuestion;
@@ -19,12 +18,15 @@ interface AnsweredRecord {
   timeSpent: number;
 }
 
-const CATEGORY_OPTIONS: { id: CategoryId; label: string }[] = [
+const CATEGORY_OPTIONS: { id: 'all' | QuizCategory; label: string }[] = [
   { id: 'all', label: 'All Topics' },
   { id: 'tables', label: 'Tables (1-20)' },
   { id: 'speed', label: 'Speed Basics' },
   { id: 'arithmetic', label: 'Arithmetic' },
   { id: 'advance', label: 'Advance Maths' },
+  { id: 'english', label: 'English' },
+  { id: 'reasoning', label: 'Reasoning' },
+  { id: 'gs', label: 'General Studies' },
 ];
 
 const MODE_OPTIONS: { id: QuizMode; label: string; desc: string }[] = [
@@ -45,7 +47,7 @@ const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
 export function QuizSection() {
   const [phase, setPhase] = useState<'setup' | 'active' | 'summary'>('setup');
-  const [category, setCategory] = useState<CategoryId>('all');
+  const [category, setCategory] = useState<'all' | QuizCategory>('all');
   const [mode, setMode] = useState<QuizMode>('mixed');
   const [questionCount, setQuestionCount] = useState<number>(10);
   const [timerSeconds, setTimerSeconds] = useState<number>(30);
@@ -190,7 +192,7 @@ export function QuizSection() {
     return { correct, total, totalTime, accuracy, avgTime };
   }, [history]);
 
-  const categoryLabel = (id: CategoryId) =>
+  const categoryLabel = (id: 'all' | QuizCategory) =>
     CATEGORY_OPTIONS.find((c) => c.id === id)?.label ?? id;
 
   // ===== SETUP VIEW =====
@@ -205,7 +207,7 @@ export function QuizSection() {
             Practice Quiz Mode
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Test speed and accuracy with randomized formula recall and quick-fire SSC CGL application questions.
+            Test speed and accuracy with randomized recall and quick-fire SSC CGL questions across all 4 subjects.
           </p>
         </div>
 
@@ -215,7 +217,7 @@ export function QuizSection() {
             <label className="mb-2.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
               Select Category
             </label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {CATEGORY_OPTIONS.map((opt) => {
                 const active = category === opt.id;
                 return (

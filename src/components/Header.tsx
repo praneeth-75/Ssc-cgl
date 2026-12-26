@@ -44,10 +44,10 @@ export function Header({
         {/* Title & Subtitle */}
         <div className="min-w-0">
           <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-slate-50">
-            SSC CGL Maths Formula Sheet
+            Praneeth&apos;s Web Sheet
           </h1>
           <p className="hidden truncate text-xs text-slate-500 sm:block dark:text-slate-400">
-            Quantitative Aptitude · Basics to Tier-2 · Tables 1–20
+            Quantitative Aptitude · English · Reasoning · General Studies
           </p>
         </div>
 
