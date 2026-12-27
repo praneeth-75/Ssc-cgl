@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Search, SearchX, X } from 'lucide-react';
+import { ConfusedWordsVault } from './components/ConfusedWordsVault';
 import {
   ENGLISH_VAULT_COUNTS,
   EnglishVault,
   VaultContentSection,
 } from './components/EnglishVault';
 import { FormulaCard } from './components/FormulaCard';
+import { GRAMMAR_TOTAL_RULES, GrammarVault } from './components/GrammarVault';
 import { Header } from './components/Header';
 import { MultiplicationTableCard } from './components/MultiplicationTableCard';
 import { QuizSection } from './components/QuizSection';
 import { ReferenceChartsSection } from './components/ReferenceChartsSection';
+import { RootWordsVault } from './components/RootWordsVault';
 import {
   GeometryVisualOverview,
   Mensuration2DVisuals,
   Mensuration3DVisuals,
 } from './components/VisualShapesAtlas';
+import { TOTAL_WOC_SETS } from './data/english/confusedWordsData';
+import { TOTAL_ROOT_FAMILIES } from './data/english/rootWordsData';
 import { EnglishVaultSection } from './data/english/types';
 import { ENGLISH_SECTIONS } from './data/englishData';
 import { FORMULA_BACK_CONTENT } from './data/formulaBackContent';
@@ -91,11 +96,13 @@ const ENGLISH_SUB_TOPICS: { id: EnglishVaultSection; label: string; count?: numb
   { id: 'idioms', label: 'Idioms', count: ENGLISH_VAULT_COUNTS.idioms },
   { id: 'phrasal-verbs', label: 'Phrasal Verbs', count: ENGLISH_VAULT_COUNTS['phrasal-verbs'] },
   { id: 'fixed-prepositions', label: 'Fixed Prepositions', count: ENGLISH_VAULT_COUNTS['fixed-prepositions'] },
+  { id: 'root-words', label: 'Root Words', count: TOTAL_ROOT_FAMILIES },
+  { id: 'confused-words', label: 'Confused Words', count: TOTAL_WOC_SETS },
   { id: 'synonyms', label: 'Synonyms', count: ENGLISH_VAULT_COUNTS.synonyms },
   { id: 'antonyms', label: 'Antonyms', count: ENGLISH_VAULT_COUNTS.antonyms },
   { id: 'spellings', label: 'Spellings', count: ENGLISH_VAULT_COUNTS.spellings },
   { id: 'homonyms', label: 'Homonyms', count: ENGLISH_VAULT_COUNTS.homonyms },
-  { id: 'grammar', label: 'Grammar Rules' },
+  { id: 'grammar', label: 'Grammar', count: GRAMMAR_TOTAL_RULES },
   { id: 'reading', label: 'Reading & Tricks' },
 ];
 
@@ -296,7 +303,6 @@ export default function App() {
 
     if (
       activeSubject === 'english' &&
-      englishSubFilter !== 'grammar' &&
       englishSubFilter !== 'reading'
     ) {
       return [];
@@ -312,9 +318,6 @@ export default function App() {
           return true;
         }
         if (activeSubject === 'english') {
-          if (englishSubFilter === 'grammar') {
-            return section.id === 'english-grammar-rules';
-          }
           if (englishSubFilter === 'reading') {
             return section.id === 'english-reading-tricks';
           }
@@ -362,11 +365,25 @@ export default function App() {
   const isEnglishVaultView =
     activeSubject === 'english' &&
     englishSubFilter !== 'grammar' &&
+    englishSubFilter !== 'root-words' &&
+    englishSubFilter !== 'confused-words' &&
     englishSubFilter !== 'reading';
+
+  const isRootWordsView =
+    activeSubject === 'english' && englishSubFilter === 'root-words';
+
+  const isConfusedWordsView =
+    activeSubject === 'english' && englishSubFilter === 'confused-words';
+
+  const isGrammarVaultView =
+    activeSubject === 'english' && englishSubFilter === 'grammar';
 
   const hasMatches =
     activeSubject === 'quiz' ||
     isEnglishVaultView ||
+    isRootWordsView ||
+    isConfusedWordsView ||
+    isGrammarVaultView ||
     visibleChartCount > 0 ||
     visibleTables.length > 0 ||
     visibleSections.length > 0;
@@ -378,7 +395,13 @@ export default function App() {
 
   const searchPlaceholder =
     activeSubject === 'english'
-      ? 'Search OWS, idioms, phrasal verbs, prepositions, spellings, homonyms...'
+      ? isGrammarVaultView
+        ? 'Search grammar: nouns, pronouns, verbs, tenses, question tags, roots...'
+        : isRootWordsView
+          ? 'Search root words: SPECT, CRED, CIDE, AM, PHIL, meanings...'
+          : isConfusedWordsView
+            ? 'Search confused pairs: jealous, affect, eminent, stationary...'
+            : 'Search OWS, idioms, phrasal verbs, prepositions, spellings, homonyms...'
       : activeSubject === 'reasoning'
         ? 'Search Reasoning: EJOTY, clock, calendar, dice, syllogism...'
         : activeSubject === 'gs'
@@ -607,11 +630,17 @@ export default function App() {
                 ))}
               </div>
               <span className="hidden text-xs font-medium text-slate-500 tabular-nums md:inline whitespace-nowrap shrink-0 dark:text-slate-400">
-                {isEnglishVaultView
-                  ? englishSubFilter === 'overview'
-                    ? `${ENGLISH_VAULT_COUNTS.total} unique entries`
-                    : `${ENGLISH_VAULT_COUNTS[englishSubFilter as Exclude<VaultContentSection, 'overview'>]} unique`
-                  : `Showing ${totalVisibleCount} card${totalVisibleCount === 1 ? '' : 's'}`}
+                {isGrammarVaultView
+                  ? `${GRAMMAR_TOTAL_RULES} grammar rules`
+                  : isRootWordsView
+                    ? `${TOTAL_ROOT_FAMILIES} root families`
+                    : isConfusedWordsView
+                      ? `${TOTAL_WOC_SETS} contrast sets`
+                      : isEnglishVaultView
+                        ? englishSubFilter === 'overview'
+                          ? `${ENGLISH_VAULT_COUNTS.total} unique entries`
+                          : `${ENGLISH_VAULT_COUNTS[englishSubFilter as Exclude<VaultContentSection, 'overview'>]} unique`
+                        : `Showing ${totalVisibleCount} card${totalVisibleCount === 1 ? '' : 's'}`}
               </span>
             </div>
           )}
@@ -760,6 +789,38 @@ export default function App() {
               setEnglishSubFilter(target);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+          />
+        )}
+
+        {/* English Root Words Vault */}
+        {isRootWordsView && (
+          <RootWordsVault
+            searchQuery={searchQuery}
+            onClearSearch={() => setSearchQuery('')}
+            onNavigateOverview={() => {
+              setEnglishSubFilter('overview');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {/* English Words Often Confused Vault */}
+        {isConfusedWordsView && (
+          <ConfusedWordsVault
+            searchQuery={searchQuery}
+            onClearSearch={() => setSearchQuery('')}
+            onNavigateOverview={() => {
+              setEnglishSubFilter('overview');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {/* English Grammar Vault */}
+        {isGrammarVaultView && (
+          <GrammarVault
+            searchQuery={searchQuery}
+            onClearSearch={() => setSearchQuery('')}
           />
         )}
 

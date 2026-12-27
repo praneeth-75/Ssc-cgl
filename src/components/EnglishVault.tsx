@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Compass,
   FileText,
+  GitBranch,
   Layers,
   LayoutGrid,
   Lightbulb,
@@ -42,10 +43,19 @@ import {
   FixedPrepGroup,
   OwsEntry,
 } from '../data/english/types';
+import {
+  CONFUSED_WORDS_DATA,
+  TOTAL_WOC_SETS,
+} from '../data/english/confusedWordsData';
+import {
+  ROOT_WORDS_DATA,
+  TOTAL_ROOT_DERIVATIVES,
+  TOTAL_ROOT_FAMILIES,
+} from '../data/english/rootWordsData';
 
 export type VaultContentSection = Exclude<
   EnglishVaultSection,
-  'grammar' | 'reading'
+  'grammar' | 'reading' | 'root-words' | 'confused-words'
 >;
 
 export const ENGLISH_VAULT_COUNTS = {
@@ -273,6 +283,28 @@ const SECTION_META: Record<EnglishVaultSection, SectionMeta> = {
     accentBorder: 'border-fuchsia-200 dark:border-fuchsia-800/60',
     icon: Type,
     ids: HOMONYMS_DATA.map((x) => x.id),
+  },
+  'root-words': {
+    id: 'root-words',
+    title: 'Root Words (Classes 1–7)',
+    subtitle: `${TOTAL_ROOT_FAMILIES} root families & ${TOTAL_ROOT_DERIVATIVES} exam derivatives separated by class with prefixes, synonyms, antonyms & handout MCQs`,
+    countLabel: `${TOTAL_ROOT_FAMILIES} families`,
+    accentText: 'text-cyan-700 dark:text-cyan-400',
+    accentBg: 'bg-cyan-50/70 dark:bg-cyan-950/35',
+    accentBorder: 'border-cyan-200 dark:border-cyan-800/60',
+    icon: GitBranch,
+    ids: [],
+  },
+  'confused-words': {
+    id: 'confused-words',
+    title: 'Words Often Confused',
+    subtitle: `${TOTAL_WOC_SETS} paired & triplet word sets across Sessions 1–3 with examples, synonyms, antonyms, mnemonics & handout quiz`,
+    countLabel: `${TOTAL_WOC_SETS} sets`,
+    accentText: 'text-orange-700 dark:text-orange-400',
+    accentBg: 'bg-orange-50/70 dark:bg-orange-950/35',
+    accentBorder: 'border-orange-200 dark:border-orange-800/60',
+    icon: ArrowLeftRight,
+    ids: [],
   },
   grammar: {
     id: 'grammar',
@@ -980,6 +1012,16 @@ export function EnglishVault({
       antonyms: matchCount(ANTONYMS_DATA.map((x) => `${x.word} ${x.match} ${x.hindi}`.toLowerCase())),
       spellings: matchCount(SPELLINGS_DATA.map((x) => `${x.word} ${x.wrong ?? ''} ${x.trick}`.toLowerCase())),
       homonyms: matchCount(HOMONYMS_DATA.map((x) => `${x.word} ${x.meaningA} ${x.meaningB} ${x.hindi ?? ''}`.toLowerCase())),
+      'root-words': matchCount(
+        ROOT_WORDS_DATA.map((r) =>
+          `${r.root} ${r.meaning} ${r.words.map((w) => `${w.word} ${w.meaning}`).join(' ')}`.toLowerCase()
+        )
+      ),
+      'confused-words': matchCount(
+        CONFUSED_WORDS_DATA.map((s) =>
+          `${s.example} ${s.words.map((w) => `${w.word} ${w.meaning}`).join(' ')}`.toLowerCase()
+        )
+      ),
     };
   }, [normalizedQuery, section]);
 
@@ -995,6 +1037,8 @@ export function EnglishVault({
       SECTION_META.idioms,
       SECTION_META['phrasal-verbs'],
       SECTION_META['fixed-prepositions'],
+      SECTION_META['root-words'],
+      SECTION_META['confused-words'],
       SECTION_META.spellings,
       SECTION_META.homonyms,
       SECTION_META.synonyms,
@@ -1197,10 +1241,10 @@ export function EnglishVault({
             </div>
             <button
               type="button"
-              onClick={() => onNavigateSection('ows')}
+              onClick={() => onNavigateSection('root-words')}
               className="cursor-pointer text-xs font-semibold text-blue-700 hover:underline whitespace-nowrap shrink-0 dark:text-blue-400"
             >
-              Open OWS Vault →
+              Open All {TOTAL_ROOT_FAMILIES} Roots →
             </button>
           </div>
           <div className="overflow-x-auto">

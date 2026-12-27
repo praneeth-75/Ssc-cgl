@@ -1,6 +1,8 @@
 export type EnglishVaultSection =
   | 'overview'
   | 'grammar'
+  | 'root-words'
+  | 'confused-words'
   | 'synonyms'
   | 'antonyms'
   | 'ows'
@@ -95,3 +97,50 @@ export interface HomonymEntry {
   trick: string;
   hindi?: string;
 }
+
+export interface VocabRootWord {
+  word: string;
+  meaning: string;
+  synonyms?: string[];
+  antonyms?: string[];
+  breakdown?: string;
+  subgroup?: string;
+}
+
+export interface VocabRootFamily {
+  id: string;
+  number: number;
+  classId: number;
+  classLabel: string;
+  root: string;
+  meaning: string;
+  memoryTip: string;
+  words: VocabRootWord[];
+}
+
+export interface VocabWocWord {
+  word: string;
+  meaning: string;
+  synonyms?: string[];
+  antonyms?: string[];
+}
+
+export interface VocabWocSet {
+  id: string;
+  number: number;
+  session: 1 | 2 | 3;
+  words: VocabWocWord[];
+  example: string;
+  mnemonic?: string;
+}
+
+export interface VocabQuizMCQ {
+  id: string;
+  source: string;
+  kind: 'Synonym' | 'Antonym' | 'OWS';
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+}
+
