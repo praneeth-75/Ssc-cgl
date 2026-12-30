@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -18,8 +18,9 @@ import {
 } from '../data/english/rootWordsData';
 import { ROOT_WORDS_QUIZ_MCQS } from '../data/english/vocabQuizData';
 import { VocabQuizMCQ, VocabRootFamily } from '../data/english/types';
+import { useAuth } from '../contexts/AuthContext';
 
-const ROOT_MASTERED_KEY = 'ssc-cgl-root-words-mastered-v1';
+const VALID_ROOT_IDS = new Set(ROOT_WORDS_DATA.map((r) => r.id));
 
 interface RootWordsVaultProps {
   searchQuery: string;
@@ -221,30 +222,11 @@ export function RootWordsVault({
   );
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const [masteredIds, setMasteredIds] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem(ROOT_MASTERED_KEY);
-      if (!raw) return new Set<string>();
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const valid = new Set(ROOT_WORDS_DATA.map((r) => r.id));
-        return new Set(
-          parsed.filter((id): id is string => typeof id === 'string' && valid.has(id))
-        );
-      }
-    } catch {
-      // ignore
-    }
-    return new Set<string>();
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ROOT_MASTERED_KEY, JSON.stringify(Array.from(masteredIds)));
-    } catch {
-      // ignore
-    }
-  }, [masteredIds]);
+  const { progressDecks, updateDeckProgress } = useAuth();
+  const masteredIds = useMemo(
+    () => new Set(progressDecks.roots.filter((id) => VALID_ROOT_IDS.has(id))),
+    [progressDecks.roots]
+  );
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -286,12 +268,10 @@ export function RootWordsVault({
   };
 
   const toggleMastered = (id: string) => {
-    setMasteredIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    const next = new Set(masteredIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    updateDeckProgress('roots', Array.from(next));
   };
 
   const expandAllVisible = () => {
@@ -354,7 +334,7 @@ export function RootWordsVault({
                     <button
                       type="button"
                       onClick={() => {
-                        setMasteredIds(new Set());
+                        updateDeckProgress('roots', []);
                         setConfirmReset(false);
                       }}
                       className="cursor-pointer font-semibold text-rose-700 hover:underline dark:text-rose-400"

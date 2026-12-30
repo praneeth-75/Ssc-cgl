@@ -3,7 +3,7 @@
 
 @theme {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Telugu", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -227,6 +227,158 @@
   animation: grammar-pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Study workspace smooth motion primitives */
+@keyframes page-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modal-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes ambient-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0) scale(1.06);
+  }
+}
+
+@keyframes progress-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.72);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-page-in {
+  animation: page-fade-up 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 0.2s ease-out both;
+}
+
+.animate-modal-pop {
+  animation: modal-pop-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-float-slow {
+  animation: float-gentle 5.8s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: float-gentle 6.4s ease-in-out 1.2s infinite;
+}
+
+.animate-ambient-drift {
+  animation: ambient-drift 12s ease-in-out infinite;
+}
+
+.animate-check-pop {
+  animation: check-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.progress-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  animation: progress-sheen 2.8s ease-in-out infinite;
+}
+
+.card-hover-lift {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.card-hover-lift:hover {
+  transform: translate3d(0, -2px, 0);
+}
+
+.stagger-1 { animation-delay: 30ms; }
+.stagger-2 { animation-delay: 70ms; }
+.stagger-3 { animation-delay: 110ms; }
+.stagger-4 { animation-delay: 150ms; }
+.stagger-5 { animation-delay: 190ms; }
+.stagger-6 { animation-delay: 230ms; }
+
+/* In-app flexible Reduced Motion preference */
+html.reduce-motion {
+  scroll-behavior: auto;
+}
+html.reduce-motion .flip-inner {
+  transition: transform 0.01ms !important;
+}
+html.reduce-motion .progress-sheen::after,
+html.reduce-motion .animate-page-in,
+html.reduce-motion .animate-grammar-in,
+html.reduce-motion .animate-grammar-pop,
+html.reduce-motion .animate-modal-backdrop,
+html.reduce-motion .animate-modal-pop,
+html.reduce-motion .animate-float-slow,
+html.reduce-motion .animate-float-delayed,
+html.reduce-motion .animate-ambient-drift,
+html.reduce-motion .animate-check-pop {
+  animation: none !important;
+}
+html.reduce-motion .card-hover-lift:hover {
+  transform: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -234,9 +386,20 @@
   .flip-inner {
     transition: transform 0.01ms !important;
   }
+  .progress-sheen::after,
+  .animate-page-in,
   .animate-grammar-in,
-  .animate-grammar-pop {
+  .animate-grammar-pop,
+  .animate-modal-backdrop,
+  .animate-modal-pop,
+  .animate-float-slow,
+  .animate-float-delayed,
+  .animate-ambient-drift,
+  .animate-check-pop {
     animation: none !important;
+  }
+  .card-hover-lift:hover {
+    transform: none !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

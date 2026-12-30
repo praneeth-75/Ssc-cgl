@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 import {
   ArrowRight,
   CheckCircle2,
@@ -1123,12 +1124,16 @@ const DELAY_CLASSES = [
 ];
 
 export function GrammarVault({ searchQuery, onClearSearch }: GrammarVaultProps) {
+  const { user, isAdmin } = useAuth();
+  const storageKey = user?.uid ? `${GRAMMAR_STORAGE_KEY}-${user.uid}` : GRAMMAR_STORAGE_KEY;
   const [activeTopic, setActiveTopic] = useState<GrammarTopicId>('all');
   const [revealAll, setRevealAll] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [masteredIds, setMasteredIds] = useState<Set<string>>(() => {
     try {
-      const raw = localStorage.getItem(GRAMMAR_STORAGE_KEY);
+      const raw =
+        localStorage.getItem(storageKey) ??
+        (isAdmin ? localStorage.getItem(GRAMMAR_STORAGE_KEY) : null);
       if (!raw) return new Set();
       const parsed: unknown = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -1145,11 +1150,11 @@ export function GrammarVault({ searchQuery, onClearSearch }: GrammarVaultProps) 
 
   useEffect(() => {
     try {
-      localStorage.setItem(GRAMMAR_STORAGE_KEY, JSON.stringify(Array.from(masteredIds)));
+      localStorage.setItem(storageKey, JSON.stringify(Array.from(masteredIds)));
     } catch {
       // Ignore storage quota errors
     }
-  }, [masteredIds]);
+  }, [masteredIds, storageKey]);
 
   const handleToggleMastered = (id: string) => {
     setMasteredIds((prev) => {

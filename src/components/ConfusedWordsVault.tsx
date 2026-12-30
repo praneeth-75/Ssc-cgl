@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Check,
   HelpCircle,
@@ -15,8 +15,9 @@ import {
 } from '../data/english/confusedWordsData';
 import { WOC_QUIZ_MCQS } from '../data/english/vocabQuizData';
 import { VocabQuizMCQ } from '../data/english/types';
+import { useAuth } from '../contexts/AuthContext';
 
-const WOC_MASTERED_KEY = 'ssc-cgl-woc-mastered-v1';
+const VALID_WOC_IDS = new Set(CONFUSED_WORDS_DATA.map((s) => s.id));
 
 interface ConfusedWordsVaultProps {
   searchQuery: string;
@@ -185,30 +186,11 @@ export function ConfusedWordsVault({
   const [selectedSession, setSelectedSession] = useState<'all' | 1 | 2 | 3 | 'quiz'>('all');
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const [masteredIds, setMasteredIds] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem(WOC_MASTERED_KEY);
-      if (!raw) return new Set<string>();
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const valid = new Set(CONFUSED_WORDS_DATA.map((s) => s.id));
-        return new Set(
-          parsed.filter((id): id is string => typeof id === 'string' && valid.has(id))
-        );
-      }
-    } catch {
-      // ignore
-    }
-    return new Set<string>();
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(WOC_MASTERED_KEY, JSON.stringify(Array.from(masteredIds)));
-    } catch {
-      // ignore
-    }
-  }, [masteredIds]);
+  const { progressDecks, updateDeckProgress } = useAuth();
+  const masteredIds = useMemo(
+    () => new Set(progressDecks.woc.filter((id) => VALID_WOC_IDS.has(id))),
+    [progressDecks.woc]
+  );
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -234,12 +216,10 @@ export function ConfusedWordsVault({
   }, [selectedSession, normalizedQuery]);
 
   const toggleMastered = (id: string) => {
-    setMasteredIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    const next = new Set(masteredIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    updateDeckProgress('woc', Array.from(next));
   };
 
   const masteredPct = Math.round((masteredIds.size / TOTAL_WOC_SETS) * 100);
@@ -294,7 +274,7 @@ export function ConfusedWordsVault({
                     <button
                       type="button"
                       onClick={() => {
-                        setMasteredIds(new Set());
+                        updateDeckProgress('woc', []);
                         setConfirmReset(false);
                       }}
                       className="cursor-pointer font-semibold text-rose-700 hover:underline dark:text-rose-400"

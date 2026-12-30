@@ -45,7 +45,11 @@ const TIMER_OPTIONS = [
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
-export function QuizSection() {
+interface QuizSectionProps {
+  onCorrectAnswer?: () => void;
+}
+
+export function QuizSection({ onCorrectAnswer }: QuizSectionProps = {}) {
   const [phase, setPhase] = useState<'setup' | 'active' | 'summary'>('setup');
   const [category, setCategory] = useState<'all' | QuizCategory>('all');
   const [mode, setMode] = useState<QuizMode>('mixed');
@@ -100,6 +104,7 @@ export function QuizSection() {
         },
       ]);
       if (isCorrect) {
+        onCorrectAnswer?.();
         setStreak((prev) => {
           const next = prev + 1;
           setBestStreak((b) => Math.max(b, next));
@@ -109,7 +114,7 @@ export function QuizSection() {
         setStreak(0);
       }
     },
-    [currentQuestion, isLocked, questionElapsed]
+    [currentQuestion, isLocked, questionElapsed, onCorrectAnswer]
   );
 
   const handleNext = useCallback(() => {

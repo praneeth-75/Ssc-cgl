@@ -1,0 +1,347 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything not explicitly matched below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ================= GLOBAL PRIMITIVES =================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() > 0
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'gurureddy630@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isApprovalRequired() {
+      // Fail-closed: new members always require admin approval unless admin explicitly sets false.
+      return !exists(/databases/$(database)/documents/appConfig/settings)
+        || get(/databases/$(database)/documents/appConfig/settings).data.requireApproval != false;
+    }
+
+    function isActiveMember(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+    }
+
+    // ================= VALIDATION BLUEPRINTS =================
+    function isValidAppConfig(data) {
+      return data.requireApproval is bool
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && isValidId(data.updatedBy);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.addedBy is string
+        && isValidId(data.addedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.photoURL is string
+        && data.photoURL.size() <= 512
+        && data.status is string
+        && data.status in ['active', 'pending', 'blocked']
+        && data.totalMastered is number
+        && data.totalMastered >= 0
+        && data.totalMastered <= 5000
+        && data.vocabMastered is number
+        && data.vocabMastered >= 0
+        && data.vocabMastered <= 5000
+        && data.rootsMastered is number
+        && data.rootsMastered >= 0
+        && data.rootsMastered <= 5000
+        && data.wocMastered is number
+        && data.wocMastered >= 0
+        && data.wocMastered <= 5000
+        && data.createdAt is timestamp
+        && data.lastSeenAt is timestamp
+        && (!('requestNote' in data) || (data.requestNote is string && data.requestNote.size() <= 240));
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgressDeck(data, userId, deckKey) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.deckKey is string
+        && data.deckKey in ['main', 'vocab', 'roots', 'woc']
+        && data.deckKey == deckKey
+        && data.itemIds is list
+        && data.itemIds.size() <= 2500
+        && (data.itemIds.size() == 0 || data.itemIds[0] is string)
+        && data.count is number
+        && data.count >= 0
+        && data.count <= 2500
+        && data.count == data.itemIds.size()
+        && data.updatedAt is timestamp;
+    }
+
+    // ================= APP CONFIG =================
+    match /appConfig/{configId} {
+      allow get: if isVerified() && isValidId(configId) && configId == 'settings';
+
+      allow create: if isVerified()
+        && isValidId(configId)
+        && configId == 'settings'
+        && isValidAppConfig(incoming())
+        && incoming().keys().hasAll(['requireApproval', 'updatedAt', 'updatedBy'])
+        && incoming().keys().hasOnly(['requireApproval', 'updatedAt', 'updatedBy'])
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(configId)
+        && configId == 'settings'
+        && isValidAppConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['requireApproval', 'updatedAt', 'updatedBy'])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // ================= ADMINS REGISTRY =================
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().keys().hasAll(['uid', 'email', 'addedBy', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'addedBy', 'createdAt'])
+        && incoming().uid == adminUid
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'addedBy'])
+        && isAdmin();
+
+      allow delete: if isVerified() && isValidId(adminUid) && isAdmin();
+    }
+
+    // ================= USERS (NON-PII PROFILE) =================
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().keys().hasAll([
+          'uid',
+          'displayName',
+          'photoURL',
+          'status',
+          'totalMastered',
+          'vocabMastered',
+          'rootsMastered',
+          'wocMastered',
+          'createdAt',
+          'lastSeenAt'
+        ])
+        && incoming().keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'status',
+          'requestNote',
+          'totalMastered',
+          'vocabMastered',
+          'rootsMastered',
+          'wocMastered',
+          'createdAt',
+          'lastSeenAt'
+        ])
+        && incoming().uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().lastSeenAt == request.time
+        && (
+          isAdmin()
+          || (isApprovalRequired() && incoming().status == 'pending')
+          || (!isApprovalRequired() && incoming().status == 'active')
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastSeenAt == request.time
+        && (
+          // Action: Admin updates member status or summary
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'requestNote',
+            'displayName',
+            'photoURL',
+            'totalMastered',
+            'vocabMastered',
+            'rootsMastered',
+            'wocMastered',
+            'lastSeenAt'
+          ]))
+          ||
+          // Action: Active owner updates own display info or mastery counters (cannot change status)
+          (isOwner(userId)
+            && existing().status == 'active'
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'photoURL',
+              'totalMastered',
+              'vocabMastered',
+              'rootsMastered',
+              'wocMastered',
+              'lastSeenAt'
+            ]))
+          ||
+          // Action: Pending owner can submit/update only their access request note
+          (isOwner(userId)
+            && existing().status == 'pending'
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'requestNote',
+              'lastSeenAt'
+            ]))
+        );
+
+      allow delete: if isVerified() && isValidId(userId) && isAdmin();
+
+      // ================= ISOLATED PII (EMAIL) =================
+      match /private/{docId} {
+        allow get: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && incoming().keys().hasAll(['uid', 'email', 'updatedAt'])
+          && incoming().keys().hasOnly(['uid', 'email', 'updatedAt'])
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time
+          && isOwner(userId)
+          && 'email' in request.auth.token
+          && incoming().email == request.auth.token.email;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+          && isOwner(userId)
+          && 'email' in request.auth.token
+          && incoming().email == request.auth.token.email;
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+
+      // ================= PER-MEMBER PROGRESS DECKS =================
+      match /progress/{deckKey} {
+        allow get: if isVerified()
+          && isValidId(userId)
+          && isValidId(deckKey)
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(deckKey)
+          && isValidProgressDeck(incoming(), userId, deckKey)
+          && incoming().keys().hasAll(['ownerId', 'deckKey', 'itemIds', 'count', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'deckKey', 'itemIds', 'count', 'updatedAt'])
+          && incoming().updatedAt == request.time
+          && isOwner(userId)
+          && (isAdmin() || isActiveMember(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(deckKey)
+          && isValidProgressDeck(incoming(), userId, deckKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().deckKey == existing().deckKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['itemIds', 'count', 'updatedAt'])
+          && isOwner(userId)
+          && (isAdmin() || isActiveMember(userId));
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(deckKey)
+          && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

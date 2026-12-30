@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "AppConfig": {
+      "title": "App Config",
+      "description": "Global access settings controlled by administrators (e.g., open sign-up vs approval required).",
+      "type": "object",
+      "properties": {
+        "requireApproval": {
+          "type": "boolean",
+          "description": "When true, newly registered members start in pending status until approved by an admin."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who updated settings."
+        }
+      },
+      "required": ["requireApproval", "updatedAt", "updatedBy"]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Trusted administrator grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "addedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Non-PII member profile and mastery summary readable by the owner and administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "blocked"]
+        },
+        "totalMastered": {
+          "type": "number"
+        },
+        "vocabMastered": {
+          "type": "number"
+        },
+        "rootsMastered": {
+          "type": "number"
+        },
+        "wocMastered": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoURL",
+        "status",
+        "totalMastered",
+        "vocabMastered",
+        "rootsMastered",
+        "wocMastered",
+        "createdAt",
+        "lastSeenAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "User Private Info",
+      "description": "Isolated PII document storing the member email address, readable only by the owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "ProgressDeck": {
+      "title": "Progress Deck",
+      "description": "Cloud-synced mastered item IDs for a single study deck owned by a member.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deckKey": {
+          "type": "string",
+          "enum": ["main", "vocab", "roots", "woc"]
+        },
+        "itemIds": {
+          "type": "array",
+          "description": "Bounded array of mastered item IDs (max 2500 entries)."
+        },
+        "count": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "deckKey", "itemIds", "count", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/appConfig/settings": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Singleton access mode configuration controlled by admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Registry of administrator UIDs granted member management rights."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Member profile and progress summary (no email PII)."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII sub-document holding the member's verified email."
+    },
+    "/users/{userId}/progress/{deckKey}": {
+      "schema": { "$ref": "#/entities/ProgressDeck" },
+      "description": "Per-deck mastered item IDs synced across devices for each member."
+    }
+  }
+}

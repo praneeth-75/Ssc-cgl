@@ -21,6 +21,7 @@ import {
   Type,
 } from 'lucide-react';
 import homonymsArt from '../assets/images/english_homonyms_art_1798307019743.jpg';
+import { useAuth } from '../contexts/AuthContext';
 import idiomsArt from '../assets/images/english_idioms_art_1798307019365.jpg';
 import owsArt from '../assets/images/english_ows_art_1798307018002.jpg';
 import phrasalVerbsArt from '../assets/images/english_phrasal_verbs_art_1798307018477.jpg';
@@ -77,8 +78,6 @@ export const ENGLISH_VAULT_COUNTS = {
     SPELLINGS_DATA.length +
     HOMONYMS_DATA.length,
 } as const;
-
-const VAULT_MASTERED_KEY = 'ssc-cgl-english-vocab-mastered-v1';
 
 const ALL_VAULT_IDS = [
   ...OWS_DATA.map((x) => x.id),
@@ -735,24 +734,11 @@ export function EnglishVault({
   onClearSearch,
   onNavigateSection,
 }: EnglishVaultProps) {
-  const [masteredIds, setMasteredIds] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem(VAULT_MASTERED_KEY);
-      if (!raw) return new Set<string>();
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return new Set(
-          parsed.filter(
-            (id): id is string =>
-              typeof id === 'string' && ALL_VAULT_ID_SET.has(id)
-          )
-        );
-      }
-    } catch {
-      // Ignore corrupt storage
-    }
-    return new Set<string>();
-  });
+  const { progressDecks, updateDeckProgress } = useAuth();
+  const masteredIds = useMemo(
+    () => new Set(progressDecks.vocab.filter((id) => ALL_VAULT_ID_SET.has(id))),
+    [progressDecks.vocab]
+  );
 
   const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
   const [alphaFilter, setAlphaFilter] = useState<string>('All');
@@ -765,17 +751,6 @@ export function EnglishVault({
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        VAULT_MASTERED_KEY,
-        JSON.stringify(Array.from(masteredIds))
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [masteredIds]);
 
   // Reset pagination and section-specific filters on section change
   useEffect(() => {
@@ -805,19 +780,20 @@ export function EnglishVault({
     viewMode,
   ]);
 
-  const handleToggleMastered = useCallback((id: string) => {
-    setMasteredIds((prev) => {
-      const next = new Set(prev);
+  const handleToggleMastered = useCallback(
+    (id: string) => {
+      const next = new Set(masteredIds);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      return next;
-    });
-  }, []);
+      updateDeckProgress('vocab', Array.from(next));
+    },
+    [masteredIds, updateDeckProgress]
+  );
 
   const handleResetVault = useCallback(() => {
-    setMasteredIds(new Set());
+    updateDeckProgress('vocab', []);
     setConfirmReset(false);
-  }, []);
+  }, [updateDeckProgress]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 

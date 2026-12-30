@@ -7,12 +7,14 @@ interface FormulaCardProps {
   card: FormulaCardData;
   isMastered: boolean;
   onToggleMastered: (id: string) => void;
+  compact?: boolean;
 }
 
 export function FormulaCard({
   card,
   isMastered,
   onToggleMastered,
+  compact = false,
 }: FormulaCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const backContent = card.back ?? FORMULA_BACK_CONTENT[card.id];
@@ -52,7 +54,7 @@ export function FormulaCard({
 
   return (
     <div
-      className="flip-perspective print-card group h-full cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      className="flip-perspective card-hover-lift print-card group h-full cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       role="button"
       tabIndex={0}
       aria-label={`${card.title} — ${isFlipped ? 'showing solved example and shortcuts, press Enter to flip back' : 'press Enter to flip for solved example and shortcut tricks'}`}
@@ -67,8 +69,8 @@ export function FormulaCard({
       >
         {/* ===== FRONT FACE: Formula Name & Main Equation(s) ===== */}
         <article
-          className={`flip-face col-start-1 row-start-1 flex h-full flex-col rounded-xl border p-4 text-left transition-shadow duration-150 sm:p-5 ${masteryBorder} ${frontSurface} ${
-            isFlipped ? 'pointer-events-none' : 'group-hover:shadow-sm'
+          className={`flip-face col-start-1 row-start-1 flex h-full flex-col rounded-xl border text-left transition-shadow duration-200 ${compact ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5'} ${masteryBorder} ${frontSurface} ${
+            isFlipped ? 'pointer-events-none' : 'group-hover:shadow-md'
           }`}
         >
           {/* Header Row */}
@@ -101,7 +103,7 @@ export function FormulaCard({
             >
               {isMastered ? (
                 <>
-                  <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
+                  <Check className="animate-check-pop h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
                   <span>Mastered</span>
                 </>
               ) : (

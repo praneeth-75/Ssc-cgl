@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, Search, SearchX, X } from 'lucide-react';
+import { ArrowUp, BookOpen, Maximize2, Search, SearchX, X } from 'lucide-react';
 import { ConfusedWordsVault } from './components/ConfusedWordsVault';
+import { DailyLearningSection } from './components/DailyLearningSection';
 import {
   ENGLISH_VAULT_COUNTS,
   EnglishVault,
@@ -8,11 +9,17 @@ import {
 } from './components/EnglishVault';
 import { FormulaCard } from './components/FormulaCard';
 import { GRAMMAR_TOTAL_RULES, GrammarVault } from './components/GrammarVault';
-import { Header } from './components/Header';
+import { Header, StudyPrefs } from './components/Header';
+import { LoginPage } from './components/LoginPage';
+import { MembersModal } from './components/MembersModal';
 import { MultiplicationTableCard } from './components/MultiplicationTableCard';
+import { PhysicsVault } from './components/PhysicsVault';
 import { QuizSection } from './components/QuizSection';
 import { ReferenceChartsSection } from './components/ReferenceChartsSection';
 import { RootWordsVault } from './components/RootWordsVault';
+import { useAuth } from './contexts/AuthContext';
+import { useDailyStats } from './hooks/useDailyStats';
+import { listAllMembers } from './services/memberService';
 import {
   GeometryVisualOverview,
   Mensuration2DVisuals,
@@ -26,6 +33,7 @@ import { FORMULA_BACK_CONTENT } from './data/formulaBackContent';
 import { ADVANCE_SECTIONS } from './data/formulasAdvance';
 import { SPEED_AND_ARITHMETIC_SECTIONS } from './data/formulasSpeedAndArithmetic';
 import { GENERAL_STUDIES_SECTIONS } from './data/generalStudiesData';
+import { PHYSICS_CHAPTERS, PHYSICS_TOTAL_PAGES } from './data/physicsData';
 import { REASONING_SECTIONS } from './data/reasoningData';
 import {
   getCubesSearchText,
@@ -36,11 +44,10 @@ import {
 import { getTableId, getTableSearchText, TABLE_THEMES } from './data/tablesData';
 import { CategoryId, FormulaCardData, FormulaSection, SubjectId } from './data/types';
 
-type ActiveSubject = SubjectId | 'quiz';
+type ActiveSubject = SubjectId | 'daily' | 'quiz';
 type QuantSubTab = CategoryId | 'charts';
 
 const THEME_STORAGE_KEY = 'ssc-cgl-maths-theme';
-const PROGRESS_STORAGE_KEY = 'ssc-cgl-maths-mastered-v1';
 
 const QUANT_SECTIONS: FormulaSection[] = [
   ...SPEED_AND_ARITHMETIC_SECTIONS,
@@ -61,6 +68,7 @@ const ALL_ITEM_IDS = [
   ...REASONING_CARD_IDS,
   ...GS_CARD_IDS,
 ];
+const VALID_ITEM_ID_SET = new Set(ALL_ITEM_IDS);
 const TOTAL_ITEMS = ALL_ITEM_IDS.length;
 
 const PRIMARY_SUBJECTS: { id: ActiveSubject; label: string }[] = [
@@ -68,6 +76,7 @@ const PRIMARY_SUBJECTS: { id: ActiveSubject; label: string }[] = [
   { id: 'english', label: 'English' },
   { id: 'reasoning', label: 'Reasoning' },
   { id: 'gs', label: 'General Studies' },
+  { id: 'daily', label: 'Daily Learning' },
   { id: 'quiz', label: 'Practice Quiz' },
 ];
 
@@ -112,8 +121,9 @@ const REASONING_SUB_TOPICS = [
   { id: 'reasoning-analytical-math', label: 'Analytical & Math' },
 ];
 
-const GS_SUB_TOPICS = [
+const GS_SUB_TOPICS: { id: string; label: string; count?: number }[] = [
   { id: 'all', label: 'All General Studies' },
+  { id: 'gs-physics', label: 'Physics', count: PHYSICS_CHAPTERS.length },
   { id: 'gs-polity', label: 'Polity' },
   { id: 'gs-history', label: 'History' },
   { id: 'gs-geography', label: 'Geography' },
@@ -163,29 +173,64 @@ function indexSections(sections: FormulaSection[]) {
 }
 
 export default function App() {
+  const {
+    authReady,
+    user,
+    profile,
+    isAdmin,
+    progressDecks,
+    syncStatus,
+    signOutUser,
+    updateDeckProgress,
+  } = useAuth();
+
+  const {
+    quizCorrectTotal,
+    completedDays,
+    bestDayScores,
+    currentStreak,
+    currentWeekDays,
+    weekActiveCount,
+    addCorrectAnswers,
+    markDayComplete,
+    unmarkDayComplete,
+  } = useDailyStats(user?.uid);
+
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof document === 'undefined') return false;
     return document.documentElement.classList.contains('dark');
   });
 
-  const [masteredIds, setMasteredIds] = useState<Set<string>>(() => {
+  const [membersModalOpen, setMembersModalOpen] = useState(false);
+  const [pendingMembersCount, setPendingMembersCount] = useState(0);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  const [studyPrefs, setStudyPrefs] = useState<StudyPrefs>(() => {
+    const defaults: StudyPrefs = {
+      columns: 2,
+      density: 'comfortable',
+      reduceMotion: false,
+      focusMode: false,
+    };
     try {
-      const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
-      if (!raw) return new Set<string>();
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const validSet = new Set(ALL_ITEM_IDS);
-        return new Set(
-          parsed.filter(
-            (id): id is string => typeof id === 'string' && validSet.has(id)
-          )
-        );
-      }
+      const raw = localStorage.getItem('praneeth-sheet-prefs-v1');
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw) as Partial<StudyPrefs>;
+      return {
+        columns: parsed.columns === 1 || parsed.columns === 2 || parsed.columns === 3 ? parsed.columns : 2,
+        density: parsed.density === 'compact' ? 'compact' : 'comfortable',
+        reduceMotion: Boolean(parsed.reduceMotion),
+        focusMode: Boolean(parsed.focusMode),
+      };
     } catch {
-      // Ignore corrupt storage
+      return defaults;
     }
-    return new Set<string>();
   });
+
+  const masteredIds = useMemo(
+    () => new Set(progressDecks.main.filter((id) => VALID_ITEM_ID_SET.has(id))),
+    [progressDecks.main]
+  );
 
   const [activeSubject, setActiveSubject] = useState<ActiveSubject>('quant');
   const [quantTab, setQuantTab] = useState<QuantSubTab>('all');
@@ -210,33 +255,68 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Persist mastered progress
+  // Persist flexible study preferences & sync html.reduce-motion
   useEffect(() => {
+    const root = document.documentElement;
+    if (studyPrefs.reduceMotion) {
+      root.classList.add('reduce-motion');
+    } else {
+      root.classList.remove('reduce-motion');
+    }
     try {
-      localStorage.setItem(
-        PROGRESS_STORAGE_KEY,
-        JSON.stringify(Array.from(masteredIds))
-      );
+      localStorage.setItem('praneeth-sheet-prefs-v1', JSON.stringify(studyPrefs));
     } catch {
       // Ignore storage errors
     }
-  }, [masteredIds]);
+  }, [studyPrefs]);
+
+  // Track scroll position for Back to Top button
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 420);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // One-time check of pending approvals badge for admins on session start
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin) {
+      setPendingMembersCount(0);
+      return;
+    }
+    let cancelled = false;
+    void listAllMembers()
+      .then((list) => {
+        if (!cancelled) {
+          setPendingMembersCount(list.filter((m) => m.status === 'pending').length);
+        }
+      })
+      .catch(() => {
+        // Non-fatal badge lookup
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, isAdmin, user]);
 
   const handleToggleTheme = useCallback(() => setIsDark((prev) => !prev), []);
 
-  const handleToggleMastered = useCallback((id: string) => {
-    setMasteredIds((prev) => {
-      const next = new Set(prev);
+  const handleToggleMastered = useCallback(
+    (id: string) => {
+      const next = new Set(masteredIds);
       if (next.has(id)) {
         next.delete(id);
       } else {
         next.add(id);
       }
-      return next;
-    });
-  }, []);
+      updateDeckProgress('main', Array.from(next));
+    },
+    [masteredIds, updateDeckProgress]
+  );
 
-  const handleResetProgress = useCallback(() => setMasteredIds(new Set()), []);
+  const handleResetProgress = useCallback(
+    () => updateDeckProgress('main', []),
+    [updateDeckProgress]
+  );
   const handlePrint = useCallback(() => window.print(), []);
 
   // Precompute search indexes once
@@ -287,7 +367,7 @@ export default function App() {
 
   // Active section list filtered by subject, sub-topic, and live search
   const visibleSections = useMemo(() => {
-    if (activeSubject === 'quiz') return [];
+    if (activeSubject === 'quiz' || activeSubject === 'daily') return [];
 
     let sourceIndex = quantIndex;
     if (activeSubject === 'english') sourceIndex = englishIndex;
@@ -305,6 +385,10 @@ export default function App() {
       activeSubject === 'english' &&
       englishSubFilter !== 'reading'
     ) {
+      return [];
+    }
+
+    if (activeSubject === 'gs' && gsSubFilter === 'gs-physics') {
       return [];
     }
 
@@ -378,12 +462,17 @@ export default function App() {
   const isGrammarVaultView =
     activeSubject === 'english' && englishSubFilter === 'grammar';
 
+  const isPhysicsVaultView =
+    activeSubject === 'gs' && gsSubFilter === 'gs-physics';
+
   const hasMatches =
     activeSubject === 'quiz' ||
+    activeSubject === 'daily' ||
     isEnglishVaultView ||
     isRootWordsView ||
     isConfusedWordsView ||
     isGrammarVaultView ||
+    isPhysicsVaultView ||
     visibleChartCount > 0 ||
     visibleTables.length > 0 ||
     visibleSections.length > 0;
@@ -405,8 +494,29 @@ export default function App() {
       : activeSubject === 'reasoning'
         ? 'Search Reasoning: EJOTY, clock, calendar, dice, syllogism...'
         : activeSubject === 'gs'
-          ? 'Search GS: Articles, history, rivers, vitamins, RBI, dances...'
+          ? isPhysicsVaultView
+            ? 'Search Physics: Motion, Newton, Kepler, Snell, Ohm, myopia, solenoid...'
+            : 'Search GS: Articles, history, rivers, vitamins, RBI, dances...'
           : 'Search formulas, squares (37²), cubes (27³), % (5/8), or tables...';
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-700 dark:border-slate-700 dark:border-t-blue-400" />
+          <p className="text-xs font-medium">Loading Praneeth&apos;s Web Sheet...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const canAccessSheet = Boolean(
+    user && profile && (isAdmin || profile.status === 'active')
+  );
+
+  if (!canAccessSheet) {
+    return <LoginPage isDark={isDark} onToggleTheme={handleToggleTheme} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-150 dark:bg-slate-950 dark:text-slate-100">
@@ -418,6 +528,16 @@ export default function App() {
         onResetProgress={handleResetProgress}
         masteredCount={masteredCount}
         totalCount={TOTAL_ITEMS}
+        memberName={profile?.displayName || user?.displayName || user?.email || 'Member'}
+        memberPhotoURL={profile?.photoURL || user?.photoURL || ''}
+        isAdmin={isAdmin}
+        pendingMembersCount={pendingMembersCount}
+        syncStatus={syncStatus}
+        onOpenMembers={() => setMembersModalOpen(true)}
+        onSignOut={() => void signOutUser()}
+        studyPrefs={studyPrefs}
+        onChangeStudyPrefs={setStudyPrefs}
+        quizScore={quizCorrectTotal}
       />
 
       {/* Print-Only Sheet Header */}
@@ -439,8 +559,37 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-        {/* Controls Panel: Subject Header Bar, Search, Mastery Bar & Sub-Tabs */}
-        <section className="no-print mb-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+        {/* Focus Mode Compact Bar */}
+        {studyPrefs.focusMode ? (
+          <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PRIMARY_SUBJECTS.map((subj) => (
+                <button
+                  key={subj.id}
+                  type="button"
+                  onClick={() => setActiveSubject(subj.id)}
+                  className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    activeSubject === subj.id
+                      ? 'bg-blue-700 text-white dark:bg-blue-600'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {subj.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setStudyPrefs((p) => ({ ...p, focusMode: false }))}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap"
+            >
+              <Maximize2 className="h-3 w-3" aria-hidden="true" />
+              Show Controls
+            </button>
+          </div>
+        ) : (
+        /* Controls Panel: Subject Header Bar, Search, Mastery Bar & Sub-Tabs */
+        <section className="no-print animate-page-in mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
           {/* Row 1: Primary Subject Headers */}
           <div
             className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-slate-100 pb-3.5 dark:border-slate-800/80"
@@ -450,6 +599,7 @@ export default function App() {
             {PRIMARY_SUBJECTS.map((subj) => {
               const isActive = activeSubject === subj.id;
               const isQuiz = subj.id === 'quiz';
+              const isDaily = subj.id === 'daily';
               return (
                 <button
                   key={subj.id}
@@ -461,10 +611,14 @@ export default function App() {
                     isActive
                       ? isQuiz
                         ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600'
-                        : 'bg-blue-700 text-white shadow-sm dark:bg-blue-600'
-                      : isQuiz
-                        ? 'ml-auto border border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70'
-                        : 'bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
+                        : isDaily
+                          ? 'bg-amber-600 text-white shadow-sm dark:bg-amber-500'
+                          : 'bg-blue-700 text-white shadow-sm dark:bg-blue-600'
+                      : isDaily
+                        ? 'ml-auto border border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-300 dark:hover:bg-amber-950/60'
+                        : isQuiz
+                          ? 'border border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70'
+                          : 'bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
                   }`}
                 >
                   {subj.label}
@@ -485,7 +639,7 @@ export default function App() {
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
-                  if (activeSubject === 'quiz' && e.target.value.trim()) {
+                  if ((activeSubject === 'quiz' || activeSubject === 'daily') && e.target.value.trim()) {
                     setActiveSubject('quant');
                   }
                 }}
@@ -508,14 +662,20 @@ export default function App() {
             <div className="flex flex-col gap-1.5 lg:w-72 xl:w-80">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  Overall Mastery
+                  {masteryPct >= 90
+                    ? 'Exam Ready'
+                    : masteryPct >= 50
+                      ? 'Halfway There'
+                      : masteryPct >= 15
+                        ? 'Building Momentum'
+                        : 'Overall Mastery'}
                 </span>
                 <span className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                   {masteredCount} / {TOTAL_ITEMS} mastered ({masteryPct}%)
                 </span>
               </div>
               <div
-                className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
                 role="progressbar"
                 aria-valuenow={masteryPct}
                 aria-valuemin={0}
@@ -523,7 +683,7 @@ export default function App() {
                 aria-label={`${masteredCount} of ${TOTAL_ITEMS} items mastered`}
               >
                 <div
-                  className="h-full rounded-full bg-emerald-600 transition-all duration-300 dark:bg-emerald-500"
+                  className="progress-sheen h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 transition-all duration-500 dark:from-emerald-500 dark:to-teal-400"
                   style={{ width: `${masteryPct}%` }}
                 />
               </div>
@@ -684,15 +844,29 @@ export default function App() {
                     }`}
                   >
                     {sub.label}
+                    {sub.count !== undefined && (
+                      <span
+                        className={`ml-1.5 font-mono text-[11px] tabular-nums ${
+                          gsSubFilter === sub.id
+                            ? 'text-slate-300 dark:text-slate-600'
+                            : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        {sub.count}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
               <span className="hidden text-xs font-medium text-slate-500 tabular-nums md:inline dark:text-slate-400">
-                Showing {totalVisibleCount} card{totalVisibleCount === 1 ? '' : 's'}
+                {isPhysicsVaultView
+                  ? `${PHYSICS_CHAPTERS.length} chapters · ${PHYSICS_TOTAL_PAGES} pages`
+                  : `Showing ${totalVisibleCount} card${totalVisibleCount === 1 ? '' : 's'}`}
               </span>
             </div>
           )}
         </section>
+        )}
 
         {/* Quick Section Jump Strip (Quant All / Advance views) */}
         {activeSubject === 'quant' &&
@@ -746,11 +920,30 @@ export default function App() {
             </nav>
           )}
 
+        {/* Daily Learning Calendar & 20-Q Jumbled Quiz */}
+        {activeSubject === 'daily' && (
+          <DailyLearningSection
+            completedDays={completedDays}
+            bestDayScores={bestDayScores}
+            currentStreak={currentStreak}
+            currentWeekDays={currentWeekDays}
+            weekActiveCount={weekActiveCount}
+            masteredIds={masteredIds}
+            onToggleMastered={handleToggleMastered}
+            onAddCorrectAnswers={addCorrectAnswers}
+            onMarkDayComplete={markDayComplete}
+            onUnmarkDayComplete={unmarkDayComplete}
+            density={studyPrefs.density}
+          />
+        )}
+
         {/* Practice Quiz Mode */}
-        {activeSubject === 'quiz' && <QuizSection />}
+        {activeSubject === 'quiz' && (
+          <QuizSection onCorrectAnswer={() => addCorrectAnswers(1)} />
+        )}
 
         {/* Empty State */}
-        {activeSubject !== 'quiz' && !hasMatches && (
+        {activeSubject !== 'quiz' && activeSubject !== 'daily' && !hasMatches && (
           <div className="no-print flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900">
             <SearchX
               className="mb-3 h-10 w-10 text-slate-400 dark:text-slate-500"
@@ -824,6 +1017,14 @@ export default function App() {
           />
         )}
 
+        {/* General Studies: Physics Class Notes Vault (8 Chapters + Diagrams) */}
+        {isPhysicsVaultView && (
+          <PhysicsVault
+            searchQuery={searchQuery}
+            onClearSearch={() => setSearchQuery('')}
+          />
+        )}
+
         {/* Quantitative Aptitude: Squares (1–40), Cubes (1–30) & Percentage Chart */}
         {activeSubject === 'quant' && visibleChartCount > 0 && (
           <div className={visibleSections.length > 0 || visibleTables.length > 0 ? 'mb-12' : ''}>
@@ -839,7 +1040,7 @@ export default function App() {
         )}
 
         {/* Active Subject Sections (Quant / English / Reasoning / GS) */}
-        {activeSubject !== 'quiz' && visibleSections.length > 0 && (
+        {activeSubject !== 'quiz' && activeSubject !== 'daily' && visibleSections.length > 0 && (
           <div className="space-y-10">
             {visibleSections.map((section) => {
               const sectionMastered = section.cards.filter((c) =>
@@ -879,14 +1080,31 @@ export default function App() {
                     <Mensuration3DVisuals searchQuery={searchQuery} />
                   )}
 
-                  <div className="print-formula-grid grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-5">
-                    {section.cards.map((card) => (
-                      <FormulaCard
+                  <div
+                    className={`print-formula-grid grid grid-cols-1 ${
+                      studyPrefs.density === 'compact' ? 'gap-2.5 sm:gap-3' : 'gap-4 lg:gap-5'
+                    } ${
+                      studyPrefs.columns === 1
+                        ? 'grid-cols-1'
+                        : studyPrefs.columns === 3
+                          ? 'md:grid-cols-2 xl:grid-cols-3'
+                          : 'md:grid-cols-2'
+                    }`}
+                  >
+                    {section.cards.map((card, cardIdx) => (
+                      <div
                         key={card.id}
-                        card={card}
-                        isMastered={masteredIds.has(card.id)}
-                        onToggleMastered={handleToggleMastered}
-                      />
+                        className={`animate-page-in ${
+                          cardIdx < 6 ? `stagger-${cardIdx + 1}` : ''
+                        }`}
+                      >
+                        <FormulaCard
+                          card={card}
+                          isMastered={masteredIds.has(card.id)}
+                          onToggleMastered={handleToggleMastered}
+                          compact={studyPrefs.density === 'compact'}
+                        />
+                      </div>
                     ))}
                   </div>
                 </section>
@@ -941,7 +1159,7 @@ export default function App() {
           <div className="flex items-center gap-1.5">
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              Praneeth&apos;s Web Sheet · Quant, English, Reasoning &amp; GS saved locally in your browser
+              Praneeth&apos;s Web Sheet · Progress synced privately to {user?.email}
             </span>
           </div>
           <button
@@ -956,6 +1174,27 @@ export default function App() {
           </button>
         </div>
       </footer>
+
+      {isAdmin && (
+        <MembersModal
+          isOpen={membersModalOpen}
+          onClose={() => setMembersModalOpen(false)}
+          onPendingCountChange={setPendingMembersCount}
+        />
+      )}
+
+      {/* Floating Back-to-Top Button */}
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll back to top"
+          title="Back to top"
+          className="no-print animate-modal-pop fixed right-5 bottom-5 z-30 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-lg backdrop-blur-xs transition-colors hover:border-blue-400 hover:bg-blue-700 hover:text-white dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:bg-blue-600"
+        >
+          <ArrowUp className="h-4.5 w-4.5" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }
